@@ -460,6 +460,7 @@ BUS.on('cpu.rom', d => {
   if (t) t.textContent = 'ROM · ' + (d && d.name ? d.name : 'LIVE');
 });
 /* Z80 periodically dumps the full display file — apply as a snapshot */
+let _bulkSeen = 0;
 BUS.on('mem.bulk', d => {
   if (!d || !d.bytes) return;
   const start = d.start | 0;
@@ -472,6 +473,9 @@ BUS.on('mem.bulk', d => {
       else if (a < 0x5B00) attrs[a - 0x5800] = src[i] & 0xFF;
     }
     liveScreen = true;
+    _bulkSeen++;
+    const t = $('#statusText');
+    if (t) t.textContent = 'LIVE · snapshot ' + _bulkSeen;
   }
 });
 function _markLive(){
