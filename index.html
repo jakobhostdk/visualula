@@ -236,7 +236,7 @@
 <div class="app">
   <header class="top">
     <div class="brand">VISUAL<span class="dot"> · </span>ULA</div>
-    <div class="meter"><span class="status-dot"></span><span id="statusText">PREVIEW</span></div>
+    <div class="meter"><span class="status-dot"></span><span id="statusText">IDLE</span></div>
     <div class="meter">FRAME <b id="frameLabel">0</b></div>
     <div class="meter">LINE <b id="lineLabel">0</b></div>
     <div class="meter phos">T‑state <b id="tsLabel">0</b></div>
@@ -288,10 +288,11 @@
            <span class="c">6</span> is the EAR input from tape.</p>
 
         <div class="note">
-          <b>SCAFFOLD</b><br>
-          Synthetic animation — the raster, keyboard scan and beeper
-          waveform are driven by a timer, not a real Z80. Wire this up
-          to <b>visualz80</b> later for a complete ZX machine.
+          <b>LIVE</b><br>
+          Wired to the <b>visualbus</b> WebSocket. Border, keyboard
+          matrix and screen RAM reflect sibling components in real
+          time; the synthetic timer still drives animations before any
+          bus activity arrives.
         </div>
       </div>
     </section>
@@ -458,14 +459,17 @@ BUS.on('cpu.rom', d => {
   const t = $('#statusText');
   if (t) t.textContent = 'ROM · ' + (d && d.name ? d.name : 'LIVE');
 });
-BUS.on('cpu.step', () => {
+function _markLive(){
   const t = $('#statusText');
-  if (t && t.textContent === 'PREVIEW') t.textContent = 'LIVE';
-});
-BUS.on('kbd.state', () => {
-  const t = $('#statusText');
-  if (t && t.textContent === 'PREVIEW') t.textContent = 'LIVE';
-});
+  if (!t) return;
+  if (!t.textContent.startsWith('ROM')) t.textContent = 'LIVE';
+}
+BUS.on('cpu.step',    _markLive);
+BUS.on('kbd.state',   _markLive);
+BUS.on('kbd.press',   _markLive);
+BUS.on('cpu.port.out',_markLive);
+BUS.on('mem.write',   _markLive);
+BUS.on('tape.ear',    _markLive);
 
 /* ─── ZX Spectrum palette ─── */
 const ZX = [
