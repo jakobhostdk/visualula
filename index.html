@@ -99,7 +99,10 @@
   .port .bits{display:grid; grid-template-columns:repeat(8,1fr); padding:6px}
   .port .bit{text-align:center; padding:4px 0 6px;
     border-right:1px solid var(--rule);
-    font-family:'VT323'; font-size:18px; color:var(--phos-dim)}
+    font-family:'VT323'; font-size:18px; color:var(--phos-dim);
+    cursor:pointer; transition:background .1s}
+  .port .bit:not(.na):hover{background:#0f1d14}
+  .port .bit.na{cursor:default; opacity:.5}
   .port .bit:last-child{border-right:0}
   .port .bit .v{display:block; font-size:20px; line-height:1}
   .port .bit .n{display:block; font-size:7px; letter-spacing:.15em; color:var(--ink-dim);
@@ -195,7 +198,8 @@
   .kbd .row-l .pin{font-size:8px; color:var(--phos-dim);
     font-family:'Share Tech Mono'; display:block; letter-spacing:.1em}
   .kbd .key{text-align:center; padding:5px 0 6px; border:1px solid var(--rule);
-    background:#061009; color:var(--ink); transition:.15s}
+    background:#061009; color:var(--ink); transition:.15s; cursor:pointer}
+  .kbd .key:hover{border-color:var(--phos); color:var(--phos)}
   .kbd .row.scan .row-l{color:var(--phos); text-shadow:0 0 6px rgba(77,242,138,.5)}
   .kbd .row.scan .key{border-color:var(--phos-dim); background:#0a1a13}
   .kbd .key.press{color:#001609; background:var(--amber); box-shadow:0 0 8px var(--amber)}
@@ -271,9 +275,9 @@
             <div class="bit border2"><span class="v">0</span><span class="n">BRD G</span></div>
             <div class="bit"><span class="v">0</span><span class="n">MIC</span></div>
             <div class="bit"><span class="v">0</span><span class="n">BEEP</span></div>
-            <div class="bit"><span class="v">—</span><span class="n">—</span></div>
-            <div class="bit"><span class="v">—</span><span class="n">—</span></div>
-            <div class="bit"><span class="v">—</span><span class="n">—</span></div>
+            <div class="bit na"><span class="v">—</span><span class="n">—</span></div>
+            <div class="bit na"><span class="v">—</span><span class="n">—</span></div>
+            <div class="bit na"><span class="v">—</span><span class="n">—</span></div>
           </div>
         </div>
 
@@ -338,7 +342,10 @@
       </div>
 
       <div class="kbd">
-        <div class="hdr"><span>KEYBOARD MATRIX · 8×5</span><b id="kbdLbl">SCAN</b></div>
+        <div class="hdr">
+          <span>KEYBOARD MATRIX · 8×5</span>
+          <span style="color:var(--ink-dim)">IN &FE · <b id="portInHex" style="color:var(--cyan); font-family:'VT323'; font-size:14px">1F</b></span>
+        </div>
         <div class="mat" id="kbdMat"></div>
       </div>
 
@@ -352,6 +359,9 @@
   <footer>
     <span>SYSTEM</span><b id="footSys">— preview —</b>
     <span class="spacer" style="flex:1"></span>
+    <button id="soundBtn" style="font:inherit; font-size:10px; letter-spacing:.3em;
+      text-transform:uppercase; background:transparent; border:1px solid var(--rule);
+      color:var(--ink-dim); padding:3px 10px; cursor:pointer; transition:.15s">◉ SOUND</button>
     <span>CONTEND.</span><b id="footCnt">NO</b>
     <span>/INT</span><b id="footInt">—</b>
   </footer>
@@ -446,7 +456,13 @@ function buildChip(){
     `<text class="title" x="${CHIP.bodyX + CHIP.bodyW/2}" y="${CHIP.bodyY + 36}">FERRANTI · ULA · ZX SPECTRUM</text>
      <text class="mn" x="${CHIP.bodyX + CHIP.bodyW/2}" y="${CHIP.bodyY + CHIP.bodyH/2}" id="chipMn">6C001E</text>
      <text class="ophex" x="${CHIP.bodyX + CHIP.bodyW/2}" y="${CHIP.bodyY + CHIP.bodyH/2 + 32}" id="chipOp">LINE 0 · TS 0</text>
-     <text class="brand-mk" x="${CHIP.bodyX + CHIP.bodyW/2}" y="${CHIP.bodyY + CHIP.bodyH - 18}">© 1982 · UNCOMMITTED LOGIC ARRAY</text>`);
+     <text class="brand-mk" x="${CHIP.bodyX + CHIP.bodyW/2}" y="${CHIP.bodyY + CHIP.bodyH - 18}">© 1982 · UNCOMMITTED LOGIC ARRAY</text>
+     <!-- /INT indicator -->
+     <circle id="intLed" cx="${CHIP.bodyX + CHIP.bodyW - 36}" cy="${CHIP.bodyY + 32}" r="7"
+       fill="#3a1010" stroke="#ff4a4a" stroke-width="1.2" opacity=".3"
+       style="filter:drop-shadow(0 0 6px #ff4a4a)"/>
+     <text x="${CHIP.bodyX + CHIP.bodyW - 36}" y="${CHIP.bodyY + 52}" text-anchor="middle"
+       font-size="8" fill="#9ba8a2" style="font-family:'Share Tech Mono'; letter-spacing:.2em">/INT</text>`);
 }
 
 function highlightPin(side, idx, cls){
@@ -499,14 +515,6 @@ function setScanRow(r){
   });
 }
 
-function setPressed(keys){
-  $$('#kbdMat .key').forEach(el => el.classList.remove('press'));
-  for (const k of keys){
-    const el = $(`#kbdMat .key[data-key="${k}"]`);
-    if (el) el.classList.add('press');
-  }
-}
-
 /* ─── palette swatches ─── */
 function buildPal(){
   const el = $('#pal');
@@ -543,38 +551,122 @@ const ctx = tv.getContext('2d');
 const SCR_W = 256, SCR_H = 192, BL = 48, BR = 48, BT = 40, BB = 40;
 const TV_W = SCR_W + BL + BR, TV_H = SCR_H + BT + BB;
 
-/* synthetic screen content — generate a gradient / pattern we can retrace */
+/* ─── ZX display file ─── */
+// 6144 bytes pixel data, 768 bytes attributes. Addressing is the famous
+// interleaved Spectrum layout.
+const vram = new Uint8Array(6144);
+const attrs = new Uint8Array(768);
+
+function dfAddr(x, y){
+  // address relative to $4000; (y7 y6) (y2 y1 y0) (y5 y4 y3) (x7 x6 x5 x4 x3)
+  return ((y & 0xC0) << 5) | ((y & 0x07) << 8) | ((y & 0x38) << 2) | (x >> 3);
+}
+function setPx(x, y, on){
+  const a = dfAddr(x, y), b = 1 << (7 - (x & 7));
+  if (on) vram[a] |= b; else vram[a] &= ~b;
+}
+function setAttr(cx, cy, attr){ attrs[cy*32 + cx] = attr; }
+
+/* decode a ZX colour byte to RGB ([r,g,b]). bright = 0x40, flash = 0x80. */
+function zxRGB(color, bright){
+  const hex = ZX[color & 7][0];
+  let r = parseInt(hex.slice(1,3),16),
+      g = parseInt(hex.slice(3,5),16),
+      b = parseInt(hex.slice(5,7),16);
+  if (bright){
+    // Spectrum bright = 0xFF for non-zero components, 0 stays 0.
+    r = r > 0 ? 255 : 0;
+    g = g > 0 ? 255 : 0;
+    b = b > 0 ? 255 : 0;
+  }
+  return [r, g, b];
+}
+
+/* Build a title screen directly into vram + attrs using the browser's
+   text rasterizer as a 1-bit source. One-shot at init. */
+function buildScreen(){
+  const off = document.createElement('canvas');
+  off.width = SCR_W; off.height = SCR_H;
+  const oc = off.getContext('2d');
+  oc.fillStyle = '#000'; oc.fillRect(0, 0, SCR_W, SCR_H);
+  oc.fillStyle = '#FFF';
+  oc.textAlign = 'center'; oc.textBaseline = 'middle';
+  oc.font = 'bold 22px "Share Tech Mono", monospace';
+  oc.fillText('VISUAL · ULA', 128, 40);
+  oc.font = 'bold 14px "Share Tech Mono", monospace';
+  oc.fillText('◉ ZX SPECTRUM 48K ◉', 128, 70);
+  oc.font = '11px "Share Tech Mono", monospace';
+  oc.fillText('FERRANTI 6C001E · 1982', 128, 92);
+  oc.font = 'bold 36px "Major Mono Display", monospace';
+  oc.fillText('PHOSPHOR', 128, 132);
+  oc.fillText('LAB', 128, 168);
+
+  // threshold → 1 bit pixel data
+  const d = oc.getImageData(0, 0, SCR_W, SCR_H).data;
+  for (let y=0; y<SCR_H; y++){
+    for (let x=0; x<SCR_W; x++){
+      const lum = d[(y*SCR_W + x)*4];
+      setPx(x, y, lum > 96 ? 1 : 0);
+    }
+  }
+  // attributes: coloured bands by row-of-8, plus FLASH on the bottom stripe
+  for (let cy=0; cy<24; cy++){
+    for (let cx=0; cx<32; cx++){
+      let ink, paper, bright = 0, flash = 0;
+      if (cy < 3){ ink = 6; paper = 1; bright = 1; }                // yellow on blue
+      else if (cy < 5){ ink = 4; paper = 0; bright = 1; }           // green on black
+      else if (cy < 7){ ink = 5; paper = 0; bright = 1; }           // cyan on black
+      else if (cy < 12){ ink = 7; paper = 1; bright = 1; }          // white on blue
+      else if (cy < 17){ ink = 7; paper = 0; bright = 1; }          // white on black
+      else if (cy === 17){ ink = 6; paper = 2; bright = 1; flash = 1; } // yellow on red, FLASH
+      else { ink = 7; paper = 0; bright = 0; }                       // soft white
+      setAttr(cx, cy, (flash<<7) | (bright<<6) | (paper<<3) | ink);
+    }
+  }
+}
+buildScreen();
+
+/* ─── ZX display renderer (per frame) ─── */
+let flashPhase = 0;  // toggles every 16 frames
 function drawScreenFrame(){
   const img = ctx.getImageData(BL, BT, SCR_W, SCR_H);
   const d = img.data;
-  const f = state.frame;
+  // beam-reveal: only draw lines up to the current one for a scanning feel
+  const revealTo = state.line < 192 ? state.line : 191;
   for (let y=0; y<SCR_H; y++){
-    for (let x=0; x<SCR_W; x++){
-      const i = (y*SCR_W + x) * 4;
-      // animated moire + horizontal bars
-      const band = ((y >> 3) + f) & 7;
-      const col = ZX[band][0];
-      const r = parseInt(col.slice(1,3),16);
-      const g = parseInt(col.slice(3,5),16);
-      const b = parseInt(col.slice(5,7),16);
-      const dither = ((x ^ (y+f)) & 3) * 12;
-      d[i] = Math.min(255, r + dither);
-      d[i+1] = Math.min(255, g + dither);
-      d[i+2] = Math.min(255, b + dither);
-      d[i+3] = 255;
+    const rowAttrBase = (y >> 3) * 32;
+    for (let xByte=0; xByte<32; xByte++){
+      const a = dfAddr(xByte*8, y);
+      const byte = vram[a];
+      const attr = attrs[rowAttrBase + xByte];
+      const ink = attr & 7;
+      const paper = (attr >> 3) & 7;
+      const bright = (attr >> 6) & 1;
+      const flash = (attr >> 7) & 1;
+      const inkC = zxRGB(ink, bright);
+      const paperC = zxRGB(paper, bright);
+      const swap = flash && flashPhase;
+      for (let b=0; b<8; b++){
+        let bit = (byte >> (7 - b)) & 1;
+        if (swap) bit = 1 - bit;
+        const col = bit ? inkC : paperC;
+        const x = xByte*8 + b;
+        const i = (y*SCR_W + x)*4;
+        if (y > revealTo){
+          // very dim before beam reaches it — phosphor afterglow effect
+          d[i]   = (col[0] * 0.35) | 0;
+          d[i+1] = (col[1] * 0.35) | 0;
+          d[i+2] = (col[2] * 0.35) | 0;
+        } else {
+          d[i]   = col[0];
+          d[i+1] = col[1];
+          d[i+2] = col[2];
+        }
+        d[i+3] = 255;
+      }
     }
   }
-  // center text
-  const msg = '◉ ZX · PHOSPHOR LAB ◉';
-  const mx = (SCR_W - msg.length*6) / 2 | 0;
-  const my = SCR_H/2 - 4 | 0;
   ctx.putImageData(img, BL, BT);
-  ctx.fillStyle = 'rgba(0,0,0,.65)';
-  ctx.fillRect(BL + mx - 4, BT + my - 2, msg.length*6 + 8, 14);
-  ctx.fillStyle = '#CCC82A';
-  ctx.font = '10px "Share Tech Mono", monospace';
-  ctx.textBaseline = 'top';
-  ctx.fillText(msg, BL + mx, BT + my + 1);
 }
 
 function drawBorder(){
@@ -644,6 +736,101 @@ $('#pal').addEventListener('click', e => {
   updatePalSel();
 });
 
+/* click a port $FE bit to toggle it */
+$('#portOutBits').addEventListener('click', e => {
+  const bit = e.target.closest('.bit');
+  if (!bit || bit.classList.contains('na')) return;
+  const bits = $$('#portOutBits .bit');
+  const idx = bits.indexOf(bit);
+  if (idx < 0 || idx > 4) return;
+  state.portOut ^= (1 << idx);
+  if (idx <= 2){
+    state.borderColor = state.portOut & 0x07;
+    updatePalSel();
+  }
+  if (idx === 4){
+    // beep toggled by click — push to scope + audio
+    pushScope((state.portOut >> 4) & 1);
+    if (audio.ctx) audio.gate.gain.setTargetAtTime((state.portOut >> 4) & 1 ? 0.12 : 0, audio.ctx.currentTime, 0.001);
+  }
+  renderPort();
+});
+
+/* keyboard — click-and-hold a key to press, release to let go. User presses
+   are merged with the scheduled demo presses in the render loop. */
+function currentlyPressed(){
+  const shown = new Set(state.pressed);
+  for (const s of SCHEDULE){
+    if (state.frame >= s.frame && state.frame < s.frame + s.dur) shown.add(s.key);
+  }
+  return shown;
+}
+function renderKbd(){
+  const shown = currentlyPressed();
+  $$('#kbdMat .key').forEach(el => {
+    el.classList.toggle('press', shown.has(el.dataset.key));
+  });
+  // compute the byte the CPU would read for the current scan row
+  const row = KBD[state.keyRow];
+  let byte = 0x1F; // bits 0..4 = columns, idle = 1 (not pressed)
+  row.keys.forEach((k, idx) => {
+    if (shown.has(k)) byte &= ~(1 << idx);
+  });
+  byte |= 0xE0; // upper bits — EAR + unused — all high in a quiet state
+  const inEl = $('#portInHex');
+  if (inEl) inEl.textContent = hex(byte, 2);
+}
+$('#kbdMat').addEventListener('pointerdown', e => {
+  const k = e.target.closest('.key');
+  if (!k) return;
+  e.preventDefault();
+  state.pressed.add(k.dataset.key);
+  renderKbd();
+});
+function release(e){
+  const k = e.target.closest ? e.target.closest('.key') : null;
+  if (!k) return;
+  state.pressed.delete(k.dataset.key);
+  renderKbd();
+}
+$('#kbdMat').addEventListener('pointerup', release);
+$('#kbdMat').addEventListener('pointercancel', release);
+
+/* ─── audio (Web Audio beeper) ─── */
+const audio = { ctx:null, osc:null, gate:null, master:null };
+function enableAudio(){
+  if (audio.ctx) return;
+  const C = window.AudioContext || window.webkitAudioContext;
+  if (!C) return;
+  audio.ctx = new C();
+  audio.master = audio.ctx.createGain();
+  audio.master.gain.value = 0.5;
+  audio.master.connect(audio.ctx.destination);
+  audio.gate = audio.ctx.createGain();
+  audio.gate.gain.value = 0;
+  audio.gate.connect(audio.master);
+  audio.osc = audio.ctx.createOscillator();
+  audio.osc.type = 'square';
+  audio.osc.frequency.value = 440;
+  audio.osc.connect(audio.gate);
+  audio.osc.start();
+}
+$('#soundBtn').addEventListener('click', () => {
+  if (!audio.ctx){
+    enableAudio();
+    $('#soundBtn').style.color = 'var(--phos)';
+    $('#soundBtn').style.borderColor = 'var(--phos)';
+    $('#soundBtn').textContent = '◉ SOUND · ON';
+  } else {
+    if (audio.ctx.state === 'suspended') audio.ctx.resume();
+    else audio.ctx.suspend();
+    const on = audio.ctx.state === 'running';
+    $('#soundBtn').style.color = on ? 'var(--phos)' : 'var(--ink-dim)';
+    $('#soundBtn').style.borderColor = on ? 'var(--phos)' : 'var(--rule)';
+    $('#soundBtn').textContent = on ? '◉ SOUND · ON' : '◉ SOUND · OFF';
+  }
+});
+
 /* ─── tick loop ─── */
 let lastDraw = 0;
 function tick(now){
@@ -657,13 +844,12 @@ function tick(now){
       state.intPulse = true;
       $('#footInt').textContent = 'PULSE';
       setTimeout(() => { state.intPulse = false; $('#footInt').textContent = '—'; }, 60);
-      // auto border change (rainbow loader feel), only if user hasn't recently set
-      if ((state.frame & 3) === 0 && state.frame % 32 < 16){
-        state.borderColor = (state.borderColor + 1) & 7;
-        state.portOut = (state.portOut & ~0x07) | state.borderColor;
-        updatePalSel();
-        renderPort();
-      }
+      // FLASH attribute toggles every 16 frames (~0.32 s on real HW)
+      if ((state.frame & 15) === 0) flashPhase ^= 1;
+      // /INT LED pulse
+      const led = $('#intLed');
+      if (led){ led.setAttribute('fill', '#ff4a4a'); led.setAttribute('opacity', '1');
+        setTimeout(() => { led.setAttribute('opacity', '.3'); led.setAttribute('fill', '#3a1010'); }, 80); }
     }
     // keyboard scan — row advances every few scanlines
     if (state.line % 8 === 0){
@@ -671,21 +857,23 @@ function tick(now){
       setScanRow(state.keyRow);
       highlightPin('L', state.keyRow < 5 ? state.keyRow : state.keyRow, 'kbd');
     }
-    // synthetic keypress schedule
-    const pressed = [];
-    for (const s of SCHEDULE){
-      if (state.frame >= s.frame && state.frame < s.frame + s.dur) pressed.push(s.key);
-    }
-    setPressed(pressed);
-    // beeper: alternate per scanline, forming a tone
-    const beep = Math.floor(state.line / 8) & 1;
-    if (beep !== state.lastBeep){
-      state.portOut = (state.portOut & ~0x10) | (beep << 4);
-      state.lastBeep = beep;
-      pushScope(beep);
-      $('#beepLbl').textContent = beep ? 'HI' : 'LO';
-      highlightPin('R', 14, 'active'); // SPKR pin
-      renderPort();
+    // keep the matrix display in sync (schedule + user presses)
+    renderKbd();
+    // beeper: alternate per scanline, forming a tone (unless the user is
+    // driving bit 4 by clicking — treat the port bit as source of truth)
+    if (!state.manualBeep){
+      const beep = Math.floor(state.line / 8) & 1;
+      if (beep !== state.lastBeep){
+        state.portOut = (state.portOut & ~0x10) | (beep << 4);
+        state.lastBeep = beep;
+        pushScope(beep);
+        $('#beepLbl').textContent = beep ? 'HI' : 'LO';
+        highlightPin('R', 14, 'active');
+        renderPort();
+        if (audio.ctx && audio.gate){
+          audio.gate.gain.setTargetAtTime(beep ? 0.1 : 0, audio.ctx.currentTime, 0.001);
+        }
+      }
     }
     // MIC toggle slower
     if (state.line === 0){
