@@ -378,6 +378,44 @@ const $ = (s, r=document) => r.querySelector(s);
 const $$ = (s, r=document) => [...r.querySelectorAll(s)];
 const hex = (n, w) => (n>>>0).toString(16).toUpperCase().padStart(w,'0');
 
+/* ─── BUS: talk to siblings through visualzx ─── */
+const BUS = (() => {
+  const ID = 'ula';
+  const listeners = new Map();
+  function send(t, data){
+    try { window.parent.postMessage({ t, data, from:ID }, '*'); } catch(_){}
+  }
+  function on(t, cb){ listeners.set(t, cb); }
+  window.addEventListener('message', e => {
+    const m = e.data;
+    if (!m || typeof m !== 'object' || !m.t || m.from === ID) return;
+    const cb = listeners.get(m.t);
+    if (cb) cb(m.data, m);
+  });
+  send('hello', { role:'ula · raster + io' });
+  return { send, on };
+})();
+
+/* External keyboard state (from visualzxkbd via the bus).  When set, the ULA
+   suppresses its synthetic SCHEDULE and reflects real presses instead. */
+let externalKbd = new Set();
+let externalKbdActive = false;
+BUS.on('kbd.state', d => {
+  externalKbdActive = true;
+  externalKbd = new Set(d.pressed || []);
+});
+BUS.on('kbd.press',  () => { externalKbdActive = true; });
+BUS.on('kbd.release',() => { externalKbdActive = true; });
+
+/* If a CPU emulator sends an OUT $FE, apply it to our port state. */
+BUS.on('cpu.port.out', d => {
+  if ((d.port & 0xFF) !== 0xFE) return;
+  state.portOut = d.byte & 0xFF;
+  state.borderColor = state.portOut & 0x07;
+  updatePalSel();
+  renderPort();
+});
+
 /* ─── ZX Spectrum palette ─── */
 const ZX = [
   ['#000000','BLACK'],   ['#0022C7','BLUE'],   ['#D62816','RED'],   ['#D433C7','MAGENTA'],
@@ -734,6 +772,7 @@ $('#pal').addEventListener('click', e => {
   state.portOut = (state.portOut & ~0x07) | (state.borderColor & 0x07);
   renderPort();
   updatePalSel();
+  BUS.send('ula.border', { color:state.borderColor });
 });
 
 /* click a port $FE bit to toggle it */
@@ -747,6 +786,7 @@ $('#portOutBits').addEventListener('click', e => {
   if (idx <= 2){
     state.borderColor = state.portOut & 0x07;
     updatePalSel();
+    BUS.send('ula.border', { color:state.borderColor });
   }
   if (idx === 4){
     // beep toggled by click — push to scope + audio
@@ -760,8 +800,14 @@ $('#portOutBits').addEventListener('click', e => {
    are merged with the scheduled demo presses in the render loop. */
 function currentlyPressed(){
   const shown = new Set(state.pressed);
-  for (const s of SCHEDULE){
-    if (state.frame >= s.frame && state.frame < s.frame + s.dur) shown.add(s.key);
+  if (externalKbdActive){
+    // real keyboard driving us via the bus — mirror those
+    for (const k of externalKbd) shown.add(k);
+  } else {
+    // demo schedule
+    for (const s of SCHEDULE){
+      if (state.frame >= s.frame && state.frame < s.frame + s.dur) shown.add(s.key);
+    }
   }
   return shown;
 }
