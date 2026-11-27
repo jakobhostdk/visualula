@@ -724,7 +724,10 @@ let flashPhase = 0;  // toggles every 16 frames
 function drawScreenFrame(){
   const img = ctx.getImageData(BL, BT, SCR_W, SCR_H);
   const d = img.data;
-  // beam-reveal: only draw lines up to the current one for a scanning feel
+  // Beam-reveal dim only in scaffold mode. When liveScreen is on (real
+  // mem writes from the Z80), render every pixel at full brightness so
+  // a running ROM paints a crisp image.
+  const dim = !liveScreen;
   const revealTo = state.line < 192 ? state.line : 191;
   for (let y=0; y<SCR_H; y++){
     const rowAttrBase = (y >> 3) * 32;
@@ -745,8 +748,7 @@ function drawScreenFrame(){
         const col = bit ? inkC : paperC;
         const x = xByte*8 + b;
         const i = (y*SCR_W + x)*4;
-        if (y > revealTo){
-          // very dim before beam reaches it — phosphor afterglow effect
+        if (dim && y > revealTo){
           d[i]   = (col[0] * 0.35) | 0;
           d[i+1] = (col[1] * 0.35) | 0;
           d[i+2] = (col[2] * 0.35) | 0;
