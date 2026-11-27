@@ -407,13 +407,15 @@ BUS.on('kbd.state', d => {
 BUS.on('kbd.press',  () => { externalKbdActive = true; });
 BUS.on('kbd.release',() => { externalKbdActive = true; });
 
-/* If a CPU emulator sends an OUT $FE, apply it to our port state. */
+/* If a CPU emulator sends an OUT $FE, apply it to our port state and
+   re-emit the border change so downstream iframes (TV, MEM) react too. */
 BUS.on('cpu.port.out', d => {
   if ((d.port & 0xFF) !== 0xFE) return;
   state.portOut = d.byte & 0xFF;
   state.borderColor = state.portOut & 0x07;
   updatePalSel();
   renderPort();
+  BUS.send('ula.border', { color: state.borderColor });
 });
 
 /* ─── ZX Spectrum palette ─── */
