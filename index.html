@@ -1,0 +1,736 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VISUAL ULA — PHOSPHOR LAB</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=VT323&family=Share+Tech+Mono&family=Major+Mono+Display&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#07100b; --bg-2:#0b1a12; --panel:#0d1a13; --panel-2:#112418;
+    --grid:rgba(60,180,120,.08);
+    --amber:#ffb000; --amber-dim:#a07000;
+    --phos:#4df28a; --phos-dim:#1f6b3a; --phos-hot:#c9ffde;
+    --cyan:#6ad2ff; --red:#ff4a4a; --magenta:#ff7adb;
+    --ink:#d9ffe6; --ink-dim:#6fa184;
+    --rule:#214a32; --scan:rgba(77,242,138,.035);
+
+    /* ZX Spectrum palette */
+    --zx-black:#000000; --zx-blue:#0022C7; --zx-red:#D62816; --zx-magenta:#D433C7;
+    --zx-green:#00C525; --zx-cyan:#00C7C9; --zx-yellow:#CCC82A; --zx-white:#CACACA;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{margin:0;
+    background:radial-gradient(1200px 800px at 20% -10%, #0e2419 0%, var(--bg) 60%) fixed, var(--bg);
+    color:var(--ink); font-family:'Share Tech Mono', ui-monospace, monospace;
+    font-size:13px; letter-spacing:.02em; overflow:hidden; user-select:none}
+  body::before{content:""; position:fixed; inset:0; pointer-events:none; z-index:60;
+    background:repeating-linear-gradient(0deg, transparent 0 2px, var(--scan) 2px 3px),
+      radial-gradient(1200px 800px at 50% 50%, transparent 55%, rgba(0,0,0,.55) 100%);
+    mix-blend-mode:screen}
+  body::after{content:""; position:fixed; inset:0; pointer-events:none; z-index:61;
+    background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence baseFrequency='0.9' numOctaves='2' seed='3'/><feColorMatrix values='0 0 0 0 0.3  0 0 0 0 0.95  0 0 0 0 0.55  0 0 0 .08 0'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");
+    opacity:.4; mix-blend-mode:screen}
+
+  .app{display:grid; grid-template-rows:46px 1fr 28px; height:100%}
+  header.top{display:flex; align-items:center; gap:24px; padding:0 18px;
+    border-bottom:1px solid var(--rule);
+    background:linear-gradient(180deg, #0b1a13 0%, #091510 100%);
+    position:relative; z-index:2}
+  header.top::after{content:""; position:absolute; left:0; right:0; bottom:-1px; height:1px;
+    background:linear-gradient(90deg, transparent, var(--phos) 50%, transparent); opacity:.6}
+  .brand{font-family:'Major Mono Display', monospace;
+    color:var(--phos); text-shadow:0 0 12px rgba(77,242,138,.55);
+    font-size:18px; letter-spacing:.18em}
+  .brand .dot{color:var(--amber); text-shadow:0 0 10px rgba(255,176,0,.6)}
+  .meter{display:flex; align-items:baseline; gap:8px; color:var(--ink-dim);
+    font-size:11px; text-transform:uppercase; letter-spacing:.2em}
+  .meter b{font-family:'VT323', monospace; color:var(--amber);
+    font-size:20px; letter-spacing:.05em; text-shadow:0 0 8px rgba(255,176,0,.5);
+    min-width:4ch; text-align:right}
+  .meter.phos b{color:var(--phos); text-shadow:0 0 8px rgba(77,242,138,.6)}
+  .status-dot{width:8px; height:8px; border-radius:50%;
+    background:var(--phos); box-shadow:0 0 10px var(--phos);
+    animation:breathe 1.6s ease-in-out infinite}
+  @keyframes breathe{50%{opacity:.4}}
+  .spacer{flex:1}
+  .legend{font-size:10px; letter-spacing:.3em; color:var(--ink-dim); text-transform:uppercase}
+
+  main{display:grid; grid-template-columns:360px 1fr 360px; gap:1px;
+    background:var(--rule); min-height:0}
+  main > section{background:var(--panel); display:flex; flex-direction:column; min-height:0; position:relative}
+  .panel-head{display:flex; align-items:center; gap:10px; padding:10px 14px;
+    border-bottom:1px solid var(--rule);
+    background:linear-gradient(180deg, #0d1a13 0%, #0a1510 100%);
+    text-transform:uppercase; letter-spacing:.3em;
+    font-size:10px; color:var(--phos)}
+  .panel-head .tag{font-family:'VT323', monospace;
+    background:var(--phos); color:#001609;
+    padding:1px 6px; letter-spacing:.1em; font-size:13px; text-shadow:none}
+  .panel-head .ghost{color:var(--ink-dim); letter-spacing:.2em}
+
+  /* LEFT · reference */
+  .left{overflow:auto}
+  .doc{padding:14px 16px; line-height:1.55}
+  .doc h3{font-family:'Major Mono Display', monospace; color:var(--phos);
+    font-size:11px; letter-spacing:.3em; margin:16px 0 8px;
+    text-shadow:0 0 8px rgba(77,242,138,.4)}
+  .doc h3:first-child{margin-top:0}
+  .doc p{color:var(--ink-dim); margin:6px 0; font-size:12px}
+  .doc .k{color:var(--amber); font-family:'VT323'; font-size:16px; letter-spacing:.05em}
+  .doc .m{color:var(--phos); font-family:'VT323'; font-size:16px}
+  .doc .c{color:var(--cyan); font-family:'VT323'; font-size:16px}
+  .doc .kv{display:grid; grid-template-columns:90px 1fr; gap:4px 10px; margin:4px 0}
+  .doc .kv > span:nth-child(odd){color:var(--phos-dim); font-size:10px;
+    letter-spacing:.3em; text-transform:uppercase; align-self:center}
+  .doc .kv > span:nth-child(even){color:var(--ink); font-family:'VT323'; font-size:15px}
+
+  /* port $FE live breakdown */
+  .port{margin:4px 0 10px; border:1px solid var(--rule); background:#061009}
+  .port .hdr{padding:6px 10px; background:var(--panel-2);
+    border-bottom:1px solid var(--rule);
+    display:flex; justify-content:space-between;
+    font-size:9px; letter-spacing:.3em; text-transform:uppercase;
+    color:var(--ink-dim)}
+  .port .hdr b{color:var(--amber); font-family:'VT323'; font-size:15px; letter-spacing:.05em}
+  .port .bits{display:grid; grid-template-columns:repeat(8,1fr); padding:6px}
+  .port .bit{text-align:center; padding:4px 0 6px;
+    border-right:1px solid var(--rule);
+    font-family:'VT323'; font-size:18px; color:var(--phos-dim)}
+  .port .bit:last-child{border-right:0}
+  .port .bit .v{display:block; font-size:20px; line-height:1}
+  .port .bit .n{display:block; font-size:7px; letter-spacing:.15em; color:var(--ink-dim);
+    font-family:'Share Tech Mono'; margin-top:2px}
+  .port .bit.on{color:#001609; background:var(--phos)}
+  .port .bit.on .n{color:#001609}
+  .port .bit.border0.on{background:#0066FF; color:#fff}
+  .port .bit.border1.on{background:#D62816; color:#fff}
+  .port .bit.border2.on{background:#00C525; color:#000}
+
+  .doc .note{margin-top:12px; padding:10px 12px;
+    border:1px solid var(--amber-dim); background:#1b1206;
+    font-size:11px; color:#ffd56b; letter-spacing:.05em}
+  .doc .note b{color:var(--amber); letter-spacing:.2em}
+
+  /* CENTER · chip + screen */
+  .stage{position:relative; flex:1; overflow:hidden; display:grid;
+    grid-template-rows:1.3fr 1fr; gap:1px; background:var(--rule)}
+  .stage .block{position:relative; overflow:hidden;
+    background:radial-gradient(ellipse 80% 60% at 50% 48%, #0f2318 0%, #07100b 70%), var(--panel)}
+  .stage .block .grid-bg{position:absolute; inset:0;
+    background-image:linear-gradient(var(--grid) 1px, transparent 1px),
+      linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+    background-size:28px 28px;
+    mask-image:radial-gradient(ellipse 70% 60% at 50% 50%, black 40%, transparent 85%);
+    -webkit-mask-image:radial-gradient(ellipse 70% 60% at 50% 50%, black 40%, transparent 85%);
+    opacity:.8}
+  .stage .block.screen{display:flex; align-items:center; justify-content:center;
+    padding:12px; background:#040807}
+  .stage svg.chip{position:absolute; inset:0; width:100%; height:100%}
+  .stage .corner{position:absolute; font-size:9px; letter-spacing:.3em;
+    text-transform:uppercase; color:var(--phos-dim); padding:6px 10px}
+  .stage .tl{top:8px; left:8px} .stage .tr{top:8px; right:8px} .stage .bl{bottom:8px; left:8px}
+
+  /* ZX screen canvas */
+  .zx-tv{position:relative; width:100%; height:100%; display:flex;
+    align-items:center; justify-content:center; padding:4px}
+  .zx-tv canvas{image-rendering:pixelated; image-rendering:crisp-edges;
+    max-width:100%; max-height:100%;
+    box-shadow:
+      0 0 0 1px var(--rule),
+      0 0 24px rgba(77,242,138,.15) inset,
+      0 0 40px rgba(0,0,0,.5);
+    background:#000}
+  .zx-tv::before{content:"PAL · 50 Hz · 256 × 192"; position:absolute; top:10px; left:14px;
+    font-size:9px; letter-spacing:.3em; color:var(--phos-dim); text-transform:uppercase}
+  .zx-tv::after{content:""; position:absolute; inset:4px; pointer-events:none;
+    background:repeating-linear-gradient(0deg, transparent 0 3px, rgba(0,0,0,.18) 3px 4px);
+    mix-blend-mode:multiply}
+
+  .chip .body-ring{fill:#0a1912; stroke:var(--phos-dim); stroke-width:1.2}
+  .chip .body{fill:#0d1e16; stroke:var(--phos); stroke-width:1.4;
+    filter:drop-shadow(0 0 14px rgba(77,242,138,.15))}
+  .chip .notch{fill:#061009; stroke:var(--phos-dim)}
+  .chip .pin{fill:#1a2d22; stroke:var(--phos-dim); stroke-width:1; transition:.1s}
+  .chip .pin.active{fill:var(--phos); stroke:var(--phos); filter:drop-shadow(0 0 4px var(--phos))}
+  .chip .pin.addr{fill:var(--amber); stroke:var(--amber); filter:drop-shadow(0 0 4px var(--amber))}
+  .chip .pin.kbd{fill:var(--cyan); stroke:var(--cyan); filter:drop-shadow(0 0 4px var(--cyan))}
+  .chip .pin-label{fill:var(--ink-dim); font-family:'Share Tech Mono'; font-size:8px}
+  .chip .mn{fill:var(--amber); font-family:'VT323'; font-size:42px; text-anchor:middle;
+    filter:drop-shadow(0 0 12px rgba(255,176,0,.6)); letter-spacing:.05em}
+  .chip .ophex{fill:var(--phos); font-family:'VT323'; font-size:20px; text-anchor:middle;
+    filter:drop-shadow(0 0 6px rgba(77,242,138,.5))}
+  .chip .title{fill:var(--ink-dim); font-family:'Major Mono Display'; font-size:10px;
+    text-anchor:middle; letter-spacing:.3em}
+  .chip .brand-mk{fill:var(--phos-dim); font-family:'Share Tech Mono';
+    font-size:8px; text-anchor:middle; letter-spacing:.25em}
+
+  /* RIGHT · state */
+  .right{overflow:auto}
+  .state-box{margin:12px; border:1px solid var(--rule); background:#081510}
+  .state-box .hdr{display:flex; justify-content:space-between; padding:6px 10px;
+    border-bottom:1px solid var(--rule); background:var(--panel-2);
+    font-size:9px; letter-spacing:.3em; text-transform:uppercase; color:var(--ink-dim)}
+  .state-box .hdr b{color:var(--phos); font-family:'VT323'; font-size:14px; letter-spacing:.05em}
+
+  .counters{display:grid; grid-template-columns:1fr 1fr; gap:10px; padding:12px}
+  .counters .cell{display:flex; flex-direction:column}
+  .counters .l{font-size:9px; letter-spacing:.3em; text-transform:uppercase; color:var(--ink-dim)}
+  .counters .v{font-family:'VT323'; font-size:22px; color:var(--phos);
+    text-shadow:0 0 10px rgba(77,242,138,.5); letter-spacing:.05em}
+  .counters .v.amb{color:var(--amber); text-shadow:0 0 10px rgba(255,176,0,.5)}
+
+  /* keyboard matrix */
+  .kbd{margin:12px; border:1px solid var(--rule); background:#081510; padding:10px}
+  .kbd .hdr{display:flex; justify-content:space-between; font-size:9px; letter-spacing:.3em;
+    text-transform:uppercase; color:var(--ink-dim); margin-bottom:8px}
+  .kbd .hdr b{color:var(--cyan); font-family:'VT323'; font-size:14px}
+  .kbd .mat{display:grid; grid-template-columns:28px repeat(5,1fr); gap:3px;
+    font-family:'VT323'; font-size:12px}
+  .kbd .row-l{color:var(--amber); text-align:right; padding:3px 4px; font-size:14px;
+    align-self:center}
+  .kbd .row-l .pin{font-size:8px; color:var(--phos-dim);
+    font-family:'Share Tech Mono'; display:block; letter-spacing:.1em}
+  .kbd .key{text-align:center; padding:5px 0 6px; border:1px solid var(--rule);
+    background:#061009; color:var(--ink); transition:.15s}
+  .kbd .row.scan .row-l{color:var(--phos); text-shadow:0 0 6px rgba(77,242,138,.5)}
+  .kbd .row.scan .key{border-color:var(--phos-dim); background:#0a1a13}
+  .kbd .key.press{color:#001609; background:var(--amber); box-shadow:0 0 8px var(--amber)}
+
+  /* beeper */
+  .beeper{margin:12px; border:1px solid var(--rule); background:#081510; padding:10px}
+  .beeper .hdr{display:flex; justify-content:space-between; font-size:9px; letter-spacing:.3em;
+    text-transform:uppercase; color:var(--ink-dim); margin-bottom:8px}
+  .beeper .hdr b{color:var(--magenta); font-family:'VT323'; font-size:14px}
+  .beeper canvas{width:100%; height:48px; display:block; background:#061009;
+    border:1px solid var(--rule)}
+
+  /* border/paper swatch */
+  .pal{display:grid; grid-template-columns:repeat(8,1fr); gap:3px;
+    padding:8px 12px 0}
+  .pal .sw{height:16px; border:1px solid var(--rule); position:relative;
+    cursor:pointer}
+  .pal .sw .n{position:absolute; left:3px; top:1px; font-size:8px;
+    color:var(--ink-dim); letter-spacing:.1em}
+  .pal .sw.on{outline:2px solid var(--amber)}
+
+  footer{display:flex; align-items:center; gap:18px; padding:0 18px;
+    border-top:1px solid var(--rule); background:#060e09;
+    font-size:10px; letter-spacing:.25em; text-transform:uppercase; color:var(--ink-dim)}
+  footer b{color:var(--phos); font-family:'VT323'; font-size:14px; letter-spacing:.05em}
+
+  ::-webkit-scrollbar{width:8px; height:8px}
+  ::-webkit-scrollbar-track{background:#06100a}
+  ::-webkit-scrollbar-thumb{background:#1e3a28}
+  ::-webkit-scrollbar-thumb:hover{background:#2c5c3d}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div class="brand">VISUAL<span class="dot"> · </span>ULA</div>
+    <div class="meter"><span class="status-dot"></span><span id="statusText">PREVIEW</span></div>
+    <div class="meter">FRAME <b id="frameLabel">0</b></div>
+    <div class="meter">LINE <b id="lineLabel">0</b></div>
+    <div class="meter phos">T‑state <b id="tsLabel">0</b></div>
+    <div class="spacer"></div>
+    <div class="legend">◉ Ferranti · ULA · 6C001E · 1982 · DIP‑40</div>
+  </header>
+
+  <main>
+    <section class="left">
+      <div class="panel-head">
+        <span class="tag">01</span>
+        <span>REFERENCE · SPECTRUM ULA</span>
+        <span class="ghost" style="margin-left:auto">PORT &FE</span>
+      </div>
+      <div class="doc">
+        <h3>WHAT IT DOES</h3>
+        <p>The ULA is the Spectrum's custom chip. It drives the raster,
+           reads the keyboard matrix, generates the beeper output, handles
+           the cassette I/O and pulses the Z80 interrupt once per PAL frame.</p>
+
+        <h3>TIMING</h3>
+        <div class="kv">
+          <span>clock</span><span>3.5 MHz CPU · 7 MHz pixel</span>
+          <span>frame</span><span>50 Hz · 69888 T‑states</span>
+          <span>line</span><span>224 T‑states · 448 px</span>
+          <span>lines</span><span>312 total · 192 pixels</span>
+          <span>screen</span><span>256 × 192 · attr 32 × 24</span>
+        </div>
+
+        <h3>PORT &FE · OUT</h3>
+        <div class="port">
+          <div class="hdr"><span>bit</span><b id="portOutHex">00</b></div>
+          <div class="bits" id="portOutBits">
+            <div class="bit border0"><span class="v">0</span><span class="n">BRD B</span></div>
+            <div class="bit border1"><span class="v">0</span><span class="n">BRD R</span></div>
+            <div class="bit border2"><span class="v">0</span><span class="n">BRD G</span></div>
+            <div class="bit"><span class="v">0</span><span class="n">MIC</span></div>
+            <div class="bit"><span class="v">0</span><span class="n">BEEP</span></div>
+            <div class="bit"><span class="v">—</span><span class="n">—</span></div>
+            <div class="bit"><span class="v">—</span><span class="n">—</span></div>
+            <div class="bit"><span class="v">—</span><span class="n">—</span></div>
+          </div>
+        </div>
+
+        <h3>PORT &FE · IN</h3>
+        <p>Reading selects a keyboard row by driving the matching
+           <span class="k">A8–A15</span> low. Bits <span class="m">0–4</span>
+           return the five column switches (0 = pressed). Bit
+           <span class="c">6</span> is the EAR input from tape.</p>
+
+        <div class="note">
+          <b>SCAFFOLD</b><br>
+          Synthetic animation — the raster, keyboard scan and beeper
+          waveform are driven by a timer, not a real Z80. Wire this up
+          to <b>visualz80</b> later for a complete ZX machine.
+        </div>
+      </div>
+    </section>
+
+    <section class="center">
+      <div class="panel-head">
+        <span class="tag">02</span>
+        <span>ULA · RASTER / IO</span>
+        <span class="ghost" style="margin-left:auto" id="phaseLabel">— ACTIVE DISPLAY —</span>
+      </div>
+
+      <div class="stage">
+        <div class="block">
+          <div class="grid-bg"></div>
+          <div class="corner tl">CHIP · 40‑PIN · PGA·ULA</div>
+          <div class="corner tr">TRIG ▶ /INT · 50 Hz</div>
+          <svg class="chip" viewBox="0 0 1000 500" preserveAspectRatio="xMidYMid meet" id="chipSvg">
+            <g id="busLayer"></g>
+            <g id="chipBody"></g>
+            <g id="pinsLayer"></g>
+            <g id="labelLayer"></g>
+          </svg>
+        </div>
+        <div class="block screen">
+          <div class="zx-tv">
+            <canvas id="tv" width="352" height="272"></canvas>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="right">
+      <div class="panel-head">
+        <span class="tag">03</span>
+        <span>STATE · BORDER · KEYS</span>
+        <span class="ghost" style="margin-left:auto">LIVE</span>
+      </div>
+
+      <div class="state-box">
+        <div class="hdr"><span>RASTER</span><b id="rasterLbl">ACTIVE</b></div>
+        <div class="counters">
+          <div class="cell"><span class="l">frame #</span><span class="v amb" id="rFrame">0</span></div>
+          <div class="cell"><span class="l">scanline</span><span class="v" id="rLine">0</span></div>
+          <div class="cell"><span class="l">T‑state</span><span class="v" id="rTS">0</span></div>
+          <div class="cell"><span class="l">beam</span><span class="v amb" id="rBeam">0,0</span></div>
+        </div>
+        <div class="pal" id="pal"></div>
+      </div>
+
+      <div class="kbd">
+        <div class="hdr"><span>KEYBOARD MATRIX · 8×5</span><b id="kbdLbl">SCAN</b></div>
+        <div class="mat" id="kbdMat"></div>
+      </div>
+
+      <div class="beeper">
+        <div class="hdr"><span>SPEAKER · BIT 4</span><b id="beepLbl">—</b></div>
+        <canvas id="scope" width="400" height="48"></canvas>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <span>SYSTEM</span><b id="footSys">— preview —</b>
+    <span class="spacer" style="flex:1"></span>
+    <span>CONTEND.</span><b id="footCnt">NO</b>
+    <span>/INT</span><b id="footInt">—</b>
+  </footer>
+</div>
+
+<script>
+/* ============================================================
+   VISUAL ULA — phosphor-lab scaffold for the Ferranti ULA
+   (ZX Spectrum, 6C001E · 1982). Synthetic raster, scanning
+   keyboard matrix, port $FE breakdown and beeper waveform.
+   ============================================================ */
+
+const $ = (s, r=document) => r.querySelector(s);
+const $$ = (s, r=document) => [...r.querySelectorAll(s)];
+const hex = (n, w) => (n>>>0).toString(16).toUpperCase().padStart(w,'0');
+
+/* ─── ZX Spectrum palette ─── */
+const ZX = [
+  ['#000000','BLACK'],   ['#0022C7','BLUE'],   ['#D62816','RED'],   ['#D433C7','MAGENTA'],
+  ['#00C525','GREEN'],   ['#00C7C9','CYAN'],   ['#CCC82A','YELLOW'],['#CACACA','WHITE']
+];
+
+/* ─── keyboard matrix (half-row, address line, 5 keys left→right) ─── */
+const KBD = [
+  { a:'A8',  keys:['CAPS','Z','X','C','V'] },
+  { a:'A9',  keys:['A','S','D','F','G'] },
+  { a:'A10', keys:['Q','W','E','R','T'] },
+  { a:'A11', keys:['1','2','3','4','5'] },
+  { a:'A12', keys:['0','9','8','7','6'] },
+  { a:'A13', keys:['P','O','I','U','Y'] },
+  { a:'A14', keys:['ENT','L','K','J','H'] },
+  { a:'A15', keys:['SPC','SYM','M','N','B'] },
+];
+
+/* ─── ULA pin labels (representative subset, 40-pin DIP) ─── */
+const PINS_L = ['KBD0','KBD1','KBD2','KBD3','KBD4','GND','D0','D1','D2','D3','D4','D5','D6','D7','VCC','A14','A15','/IORQ','/MREQ','/RD'];
+const PINS_R = ['GND','KBD5','KBD6','KBD7','VBAT','R','G','B','CSYNC','V','U','Y','MIC','EAR','SPKR','/INT','/WAIT','RFSH','CLK','ØCPU'];
+
+/* ─── state ─── */
+const state = {
+  frame: 0,
+  line: 0,        // 0..311
+  ts: 0,          // 0..69887 per frame
+  portOut: 0x07,  // bits 0..2 border color, bit 3 mic, bit 4 beep
+  borderColor: 7,
+  keyRow: 0,      // scan row 0..7
+  pressed: new Set(),
+  lastBeep: 0,
+  intPulse: false,
+};
+
+/* synthetic keypress schedule (for the scan visualization) */
+const SCHEDULE = [
+  { frame: 20, key: 'G', dur: 15 },
+  { frame: 60, key: 'O', dur: 15 },
+  { frame: 95, key: '!', dur: 10 },
+  { frame: 160, key: 'SPC', dur: 10 },
+  { frame: 200, key: 'ENT', dur: 10 },
+];
+
+/* ─── chip ─── */
+const CHIP = { bodyX:260, bodyY:60, bodyW:480, bodyH:380 };
+function buildChip(){
+  const body = $('#chipBody'), pins = $('#pinsLayer'),
+        labels = $('#labelLayer');
+  body.innerHTML = pins.innerHTML = labels.innerHTML = '';
+  body.insertAdjacentHTML('beforeend',
+    `<rect class="body-ring" x="${CHIP.bodyX-10}" y="${CHIP.bodyY-10}"
+       width="${CHIP.bodyW+20}" height="${CHIP.bodyH+20}" rx="6"/>
+     <rect class="body" x="${CHIP.bodyX}" y="${CHIP.bodyY}"
+       width="${CHIP.bodyW}" height="${CHIP.bodyH}" rx="4"/>
+     <rect class="notch" x="${CHIP.bodyX + CHIP.bodyW/2 - 14}" y="${CHIP.bodyY-1}"
+       width="28" height="12" rx="4"/>`);
+  const perSide = 20, pinW = 10, pinH = 6;
+  for (let i=0; i<perSide; i++){
+    const t = (i+0.5) / perSide;
+    const y = CHIP.bodyY + t * CHIP.bodyH;
+    pins.insertAdjacentHTML('beforeend',
+      `<rect class="pin" data-side="L" data-i="${i}"
+         x="${CHIP.bodyX - pinW - 2}" y="${y-pinH/2}"
+         width="${pinW}" height="${pinH}" rx="1"/>
+       <rect class="pin" data-side="R" data-i="${i}"
+         x="${CHIP.bodyX + CHIP.bodyW + 2}" y="${y-pinH/2}"
+         width="${pinW}" height="${pinH}" rx="1"/>`);
+    labels.insertAdjacentHTML('beforeend',
+      `<text class="pin-label" x="${CHIP.bodyX - pinW - 6}" y="${y+2}"
+         text-anchor="end">${PINS_L[i]}</text>
+       <text class="pin-label" x="${CHIP.bodyX + CHIP.bodyW + pinW + 6}" y="${y+2}"
+         text-anchor="start">${PINS_R[i]}</text>`);
+  }
+  labels.insertAdjacentHTML('beforeend',
+    `<text class="title" x="${CHIP.bodyX + CHIP.bodyW/2}" y="${CHIP.bodyY + 36}">FERRANTI · ULA · ZX SPECTRUM</text>
+     <text class="mn" x="${CHIP.bodyX + CHIP.bodyW/2}" y="${CHIP.bodyY + CHIP.bodyH/2}" id="chipMn">6C001E</text>
+     <text class="ophex" x="${CHIP.bodyX + CHIP.bodyW/2}" y="${CHIP.bodyY + CHIP.bodyH/2 + 32}" id="chipOp">LINE 0 · TS 0</text>
+     <text class="brand-mk" x="${CHIP.bodyX + CHIP.bodyW/2}" y="${CHIP.bodyY + CHIP.bodyH - 18}">© 1982 · UNCOMMITTED LOGIC ARRAY</text>`);
+}
+
+function highlightPin(side, idx, cls){
+  const sel = `#pinsLayer .pin[data-side="${side}"][data-i="${idx}"]`;
+  const p = $(sel);
+  if (!p) return;
+  p.classList.add(cls);
+  setTimeout(() => p.classList.remove(cls), 300);
+}
+
+/* ─── keyboard matrix ─── */
+function buildKbd(){
+  const el = $('#kbdMat');
+  el.innerHTML = '';
+  for (let r=0; r<8; r++){
+    const row = document.createElement('div');
+    row.className = 'row';
+    row.dataset.row = r;
+    row.style.display = 'contents';
+    const row2 = document.createElement('div');
+    row2.className = 'row'; row2.dataset.row = r;
+    row2.style.display = 'contents';
+    el.insertAdjacentHTML('beforeend',
+      `<div class="row-l" data-row="${r}">${KBD[r].a.slice(1)}<span class="pin">${KBD[r].a}</span></div>` +
+      KBD[r].keys.map(k =>
+        `<div class="key" data-row="${r}" data-key="${k}">${k}</div>`
+      ).join('')
+    );
+  }
+}
+
+function setScanRow(r){
+  $$('#kbdMat .row-l').forEach(el => {
+    el.classList.toggle('scan', Number(el.dataset.row) === r);
+  });
+  $$('#kbdMat .key').forEach(el => {
+    el.classList.toggle('scan', Number(el.dataset.row) === r);
+    // reset scan highlight via parent row class — we toggle directly here instead
+  });
+  // Actually our CSS targets .row.scan; but we used contents display. Mark cells directly.
+  $$('#kbdMat .key').forEach(el => {
+    const rowN = Number(el.dataset.row);
+    el.style.borderColor = rowN === r ? 'var(--phos-dim)' : '';
+    el.style.background = rowN === r ? '#0a1a13' : '';
+  });
+  $$('#kbdMat .row-l').forEach(el => {
+    const rowN = Number(el.dataset.row);
+    el.style.color = rowN === r ? 'var(--phos)' : '';
+    el.style.textShadow = rowN === r ? '0 0 6px rgba(77,242,138,.5)' : '';
+  });
+}
+
+function setPressed(keys){
+  $$('#kbdMat .key').forEach(el => el.classList.remove('press'));
+  for (const k of keys){
+    const el = $(`#kbdMat .key[data-key="${k}"]`);
+    if (el) el.classList.add('press');
+  }
+}
+
+/* ─── palette swatches ─── */
+function buildPal(){
+  const el = $('#pal');
+  el.innerHTML = '';
+  for (let i=0; i<8; i++){
+    el.insertAdjacentHTML('beforeend',
+      `<div class="sw" data-c="${i}" style="background:${ZX[i][0]}">
+         <span class="n">${i}</span>
+       </div>`);
+  }
+  updatePalSel();
+}
+function updatePalSel(){
+  $$('#pal .sw').forEach(el => el.classList.toggle('on', Number(el.dataset.c) === state.borderColor));
+}
+
+/* ─── port $FE breakdown ─── */
+function renderPort(){
+  const bits = $$('#portOutBits .bit');
+  for (let i=0; i<8; i++){
+    const on = (state.portOut >> i) & 1;
+    const b = bits[i];
+    b.classList.toggle('on', !!on && i <= 4);
+    const v = b.querySelector('.v');
+    if (i <= 4) v.textContent = String(on);
+    else v.textContent = '—';
+  }
+  $('#portOutHex').textContent = hex(state.portOut, 2);
+}
+
+/* ─── TV canvas renderer ─── */
+const tv = $('#tv');
+const ctx = tv.getContext('2d');
+const SCR_W = 256, SCR_H = 192, BL = 48, BR = 48, BT = 40, BB = 40;
+const TV_W = SCR_W + BL + BR, TV_H = SCR_H + BT + BB;
+
+/* synthetic screen content — generate a gradient / pattern we can retrace */
+function drawScreenFrame(){
+  const img = ctx.getImageData(BL, BT, SCR_W, SCR_H);
+  const d = img.data;
+  const f = state.frame;
+  for (let y=0; y<SCR_H; y++){
+    for (let x=0; x<SCR_W; x++){
+      const i = (y*SCR_W + x) * 4;
+      // animated moire + horizontal bars
+      const band = ((y >> 3) + f) & 7;
+      const col = ZX[band][0];
+      const r = parseInt(col.slice(1,3),16);
+      const g = parseInt(col.slice(3,5),16);
+      const b = parseInt(col.slice(5,7),16);
+      const dither = ((x ^ (y+f)) & 3) * 12;
+      d[i] = Math.min(255, r + dither);
+      d[i+1] = Math.min(255, g + dither);
+      d[i+2] = Math.min(255, b + dither);
+      d[i+3] = 255;
+    }
+  }
+  // center text
+  const msg = '◉ ZX · PHOSPHOR LAB ◉';
+  const mx = (SCR_W - msg.length*6) / 2 | 0;
+  const my = SCR_H/2 - 4 | 0;
+  ctx.putImageData(img, BL, BT);
+  ctx.fillStyle = 'rgba(0,0,0,.65)';
+  ctx.fillRect(BL + mx - 4, BT + my - 2, msg.length*6 + 8, 14);
+  ctx.fillStyle = '#CCC82A';
+  ctx.font = '10px "Share Tech Mono", monospace';
+  ctx.textBaseline = 'top';
+  ctx.fillText(msg, BL + mx, BT + my + 1);
+}
+
+function drawBorder(){
+  const c = ZX[state.borderColor][0];
+  ctx.fillStyle = c;
+  // top
+  ctx.fillRect(0, 0, TV_W, BT);
+  // bottom
+  ctx.fillRect(0, TV_H - BB, TV_W, BB);
+  // left
+  ctx.fillRect(0, BT, BL, SCR_H);
+  // right
+  ctx.fillRect(TV_W - BR, BT, BR, SCR_H);
+}
+
+/* raster beam: thin bright line at current scanline position */
+function drawBeam(){
+  // map scanline to canvas y
+  // 0..63 = top border + vblank-ish, 64..255 = visible 192, 256..311 = bottom border
+  const l = state.line;
+  let y = 0;
+  if (l < BT) y = l;
+  else if (l < BT + SCR_H) y = l; // visible
+  else if (l < TV_H) y = l;
+  else y = TV_H - 1;
+  ctx.fillStyle = 'rgba(255,255,255,.45)';
+  ctx.fillRect(0, y, TV_W, 1);
+  ctx.fillStyle = 'rgba(255,255,255,.15)';
+  ctx.fillRect(0, y-1, TV_W, 3);
+}
+
+/* ─── beeper scope ─── */
+const scope = $('#scope');
+const sctx = scope.getContext('2d');
+const scopeBuf = new Array(400).fill(0);
+function pushScope(v){
+  scopeBuf.push(v ? 1 : 0);
+  if (scopeBuf.length > 400) scopeBuf.shift();
+}
+function drawScope(){
+  const w = scope.width, h = scope.height;
+  sctx.fillStyle = '#061009';
+  sctx.fillRect(0, 0, w, h);
+  sctx.strokeStyle = 'rgba(255,122,219,.8)';
+  sctx.lineWidth = 1.2;
+  sctx.beginPath();
+  for (let x=0; x<scopeBuf.length; x++){
+    const v = scopeBuf[x];
+    const y = v ? 8 : h - 8;
+    if (x === 0) sctx.moveTo(x, y);
+    else sctx.lineTo(x, y);
+  }
+  sctx.stroke();
+  // glow
+  sctx.strokeStyle = 'rgba(255,122,219,.25)';
+  sctx.lineWidth = 3;
+  sctx.stroke();
+}
+
+/* ─── interactions ─── */
+$('#pal').addEventListener('click', e => {
+  const sw = e.target.closest('.sw');
+  if (!sw) return;
+  state.borderColor = Number(sw.dataset.c);
+  state.portOut = (state.portOut & ~0x07) | (state.borderColor & 0x07);
+  renderPort();
+  updatePalSel();
+});
+
+/* ─── tick loop ─── */
+let lastDraw = 0;
+function tick(now){
+  // one "step" per rAF, advance by a ULA chunk
+  const stepLines = 24; // lines per frame tick
+  for (let s=0; s<stepLines; s++){
+    state.line = (state.line + 1) % 312;
+    state.ts = (state.ts + 224) % 69888;
+    if (state.line === 0){
+      state.frame++;
+      state.intPulse = true;
+      $('#footInt').textContent = 'PULSE';
+      setTimeout(() => { state.intPulse = false; $('#footInt').textContent = '—'; }, 60);
+      // auto border change (rainbow loader feel), only if user hasn't recently set
+      if ((state.frame & 3) === 0 && state.frame % 32 < 16){
+        state.borderColor = (state.borderColor + 1) & 7;
+        state.portOut = (state.portOut & ~0x07) | state.borderColor;
+        updatePalSel();
+        renderPort();
+      }
+    }
+    // keyboard scan — row advances every few scanlines
+    if (state.line % 8 === 0){
+      state.keyRow = (state.keyRow + 1) & 7;
+      setScanRow(state.keyRow);
+      highlightPin('L', state.keyRow < 5 ? state.keyRow : state.keyRow, 'kbd');
+    }
+    // synthetic keypress schedule
+    const pressed = [];
+    for (const s of SCHEDULE){
+      if (state.frame >= s.frame && state.frame < s.frame + s.dur) pressed.push(s.key);
+    }
+    setPressed(pressed);
+    // beeper: alternate per scanline, forming a tone
+    const beep = Math.floor(state.line / 8) & 1;
+    if (beep !== state.lastBeep){
+      state.portOut = (state.portOut & ~0x10) | (beep << 4);
+      state.lastBeep = beep;
+      pushScope(beep);
+      $('#beepLbl').textContent = beep ? 'HI' : 'LO';
+      highlightPin('R', 14, 'active'); // SPKR pin
+      renderPort();
+    }
+    // MIC toggle slower
+    if (state.line === 0){
+      state.portOut ^= 0x08;
+      renderPort();
+    }
+    // addr/data pins flicker during active display
+    if (state.line < 192 && (state.ts & 7) === 0){
+      highlightPin('L', 15 + ((state.ts >> 2) & 1), 'addr');
+      highlightPin('L', 9 + ((state.ts >> 1) & 3), 'active');
+    }
+  }
+
+  // UI
+  $('#frameLabel').textContent = state.frame;
+  $('#lineLabel').textContent = state.line;
+  $('#tsLabel').textContent = state.ts;
+  $('#rFrame').textContent = state.frame;
+  $('#rLine').textContent = state.line;
+  $('#rTS').textContent = state.ts;
+  const beamX = (state.ts % 224) * 2;
+  $('#rBeam').textContent = beamX + ',' + state.line;
+  $('#phaseLabel').textContent = state.line < 192 ? '— ACTIVE DISPLAY —'
+                              : state.line < 248 ? '— BOTTOM BORDER —'
+                              : '— VSYNC / BLANK —';
+  $('#rasterLbl').textContent = state.line < 192 ? 'ACTIVE' : (state.line < 248 ? 'BORDER' : 'VBLANK');
+  $('#footCnt').textContent = (state.line < 192 && (state.ts % 224) < 128) ? 'YES' : 'NO';
+  $('#chipOp').textContent = 'LINE ' + state.line + ' · TS ' + state.ts;
+
+  if (now - lastDraw > 16){
+    drawBorder();
+    drawScreenFrame();
+    drawBeam();
+    drawScope();
+    lastDraw = now;
+  }
+  requestAnimationFrame(tick);
+}
+
+buildChip();
+buildKbd();
+buildPal();
+renderPort();
+setScanRow(0);
+requestAnimationFrame(tick);
+</script>
+</body>
+</html>
