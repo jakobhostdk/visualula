@@ -459,6 +459,21 @@ BUS.on('cpu.rom', d => {
   const t = $('#statusText');
   if (t) t.textContent = 'ROM · ' + (d && d.name ? d.name : 'LIVE');
 });
+/* Z80 periodically dumps the full display file — apply as a snapshot */
+BUS.on('mem.bulk', d => {
+  if (!d || !d.bytes) return;
+  const start = d.start | 0;
+  if (start === 0x4000){
+    const src = d.bytes;
+    const end = Math.min(src.length, 0x1B00);
+    for (let i = 0; i < end; i++){
+      const a = start + i;
+      if (a < 0x5800) vram[a - 0x4000] = src[i] & 0xFF;
+      else if (a < 0x5B00) attrs[a - 0x5800] = src[i] & 0xFF;
+    }
+    liveScreen = true;
+  }
+});
 function _markLive(){
   const t = $('#statusText');
   if (!t) return;
