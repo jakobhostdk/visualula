@@ -432,7 +432,19 @@ BUS.on('mem.write', d => {
     attrs[a - 0x5800] = d.byte & 0xFF;
   }
 });
-BUS.on('cpu.rom', () => { vram.fill(0); attrs.fill(0x07); liveScreen = true; });
+BUS.on('cpu.rom', d => {
+  vram.fill(0); attrs.fill(0x07); liveScreen = true;
+  const t = $('#statusText');
+  if (t) t.textContent = 'ROM · ' + (d && d.name ? d.name : 'LIVE');
+});
+BUS.on('cpu.step', () => {
+  const t = $('#statusText');
+  if (t && t.textContent === 'PREVIEW') t.textContent = 'LIVE';
+});
+BUS.on('kbd.state', () => {
+  const t = $('#statusText');
+  if (t && t.textContent === 'PREVIEW') t.textContent = 'LIVE';
+});
 
 /* ─── ZX Spectrum palette ─── */
 const ZX = [
