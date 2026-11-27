@@ -418,6 +418,22 @@ BUS.on('cpu.port.out', d => {
   BUS.send('ula.border', { color: state.borderColor });
 });
 
+/* Z80 memory writes in the screen / attribute region drive the real
+   display file. First such write turns off the baked-in title screen. */
+let liveScreen = false;
+BUS.on('mem.write', d => {
+  if (typeof d.addr !== 'number' || typeof d.byte !== 'number') return;
+  const a = d.addr & 0xFFFF;
+  if (a >= 0x4000 && a < 0x5800){
+    if (!liveScreen){ vram.fill(0); attrs.fill(0x07); liveScreen = true; }
+    vram[a - 0x4000] = d.byte & 0xFF;
+  } else if (a >= 0x5800 && a < 0x5B00){
+    if (!liveScreen){ vram.fill(0); attrs.fill(0x07); liveScreen = true; }
+    attrs[a - 0x5800] = d.byte & 0xFF;
+  }
+});
+BUS.on('cpu.rom', () => { vram.fill(0); attrs.fill(0x07); liveScreen = true; });
+
 /* ─── ZX Spectrum palette ─── */
 const ZX = [
   ['#000000','BLACK'],   ['#0022C7','BLUE'],   ['#D62816','RED'],   ['#D433C7','MAGENTA'],
